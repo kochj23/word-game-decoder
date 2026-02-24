@@ -1,0 +1,922 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Word Game Decoder</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Teko:wght@400;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:       #07080f;
+      --surface:  #0d0e1a;
+      --surface2: #131425;
+      --border:   #1e2038;
+      --border-hi:#323562;
+      --text:     #d8d6f4;
+      --muted:    #4e4d6a;
+      --yellow:   #e5c230;
+      --green:    #4ec96f;
+      --blue:     #4a9fff;
+      --purple:   #b060ff;
+      --red:      #ff5566;
+      --miss:     #3a3b52;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'JetBrains Mono', monospace;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 2rem 1.25rem 5rem;
+    }
+
+    /* subtle grid texture */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(255,255,255,0.012) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,0.012) 1px, transparent 1px);
+      background-size: 40px 40px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 920px;
+      position: relative;
+      z-index: 1;
+    }
+
+    /* ── HEADER ─────────────────────────────────────────── */
+    header {
+      padding: 3.5rem 0 2.5rem;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 2.5rem;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.6rem;
+    }
+
+    .logo-row {
+      display: flex;
+      align-items: baseline;
+      gap: 0.35em;
+    }
+
+    .logo {
+      font-family: 'Teko', sans-serif;
+      font-size: clamp(2.8rem, 9vw, 5.5rem);
+      font-weight: 700;
+      line-height: 1;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .logo-word  { color: var(--green); }
+    .logo-game  { color: var(--yellow); }
+    .logo-main  { color: var(--text); }
+
+    .tagline {
+      font-size: 0.68rem;
+      color: var(--muted);
+      letter-spacing: 0.35em;
+      text-transform: uppercase;
+    }
+
+    /* ── INPUTS ─────────────────────────────────────────── */
+    .input-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1.25rem;
+      margin-bottom: 1.5rem;
+    }
+
+    @media (max-width: 580px) {
+      .input-grid { grid-template-columns: 1fr; }
+    }
+
+    .input-block { display: flex; flex-direction: column; gap: 0.55rem; }
+
+    .input-label {
+      font-family: 'Teko', sans-serif;
+      font-size: 1.1rem;
+      font-weight: 600;
+      letter-spacing: 0.25em;
+      text-transform: uppercase;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+    }
+    .dot-wordle      { background: var(--green); box-shadow: 0 0 6px var(--green); }
+    .dot-connections { background: var(--purple); box-shadow: 0 0 6px var(--purple); }
+
+    textarea {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.78rem;
+      line-height: 1.9;
+      padding: 0.9rem 1rem;
+      min-height: 170px;
+      resize: vertical;
+      outline: none;
+      transition: border-color 0.18s;
+      border-radius: 3px;
+    }
+
+    textarea::placeholder { color: var(--muted); opacity: 0.55; font-size: 0.72rem; }
+    textarea:focus { border-color: var(--border-hi); }
+
+    /* ── BUTTON ─────────────────────────────────────────── */
+    .btn-row {
+      display: flex;
+      justify-content: center;
+      margin-bottom: 2.5rem;
+    }
+
+    .decode-btn {
+      font-family: 'Teko', sans-serif;
+      font-size: 1.5rem;
+      font-weight: 700;
+      letter-spacing: 0.35em;
+      text-transform: uppercase;
+      background: transparent;
+      border: 2px solid var(--yellow);
+      color: var(--yellow);
+      padding: 0.7rem 3.5rem;
+      cursor: pointer;
+      position: relative;
+      overflow: hidden;
+      transition: color 0.18s;
+      border-radius: 3px;
+    }
+
+    .decode-btn::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: var(--yellow);
+      transform: scaleX(0);
+      transform-origin: left;
+      transition: transform 0.18s ease;
+    }
+
+    .decode-btn:hover::after { transform: scaleX(1); }
+    .decode-btn:hover { color: #07080f; }
+
+    .decode-btn span { position: relative; z-index: 1; }
+    .decode-btn:active { transform: scale(0.97); }
+
+    /* ── ERROR ──────────────────────────────────────────── */
+    .error-msg {
+      color: var(--red);
+      font-size: 0.75rem;
+      padding: 0.8rem 1rem;
+      border: 1px solid rgba(255,85,102,0.25);
+      background: rgba(255,85,102,0.05);
+      border-radius: 3px;
+      margin-bottom: 1.5rem;
+      display: none;
+    }
+
+    /* ── RESULTS ────────────────────────────────────────── */
+    .results-section { display: none; }
+    .results-section.visible { display: block; }
+
+    .section-label {
+      font-family: 'Teko', sans-serif;
+      font-size: 0.85rem;
+      font-weight: 600;
+      letter-spacing: 0.4em;
+      text-transform: uppercase;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      margin-bottom: 1.25rem;
+    }
+
+    .section-label::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: var(--border);
+    }
+
+    .results-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.9rem;
+      margin-bottom: 2.5rem;
+    }
+
+    /* individual acronym card */
+    .acard {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 1rem 1.2rem 0.9rem;
+      min-width: 138px;
+      border-radius: 3px;
+      position: relative;
+      overflow: hidden;
+      opacity: 0;
+      transform: translateY(10px);
+      animation: cardIn 0.28s ease forwards;
+    }
+
+    @keyframes cardIn {
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* top accent bar */
+    .acard::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 3px;
+    }
+
+    .acard.c-green   ::before, .acard.c-green::before   { background: var(--green); }
+    .acard.c-yellow  ::before, .acard.c-yellow::before  { background: var(--yellow); }
+    .acard.c-blue    ::before, .acard.c-blue::before    { background: var(--blue); }
+    .acard.c-purple  ::before, .acard.c-purple::before  { background: var(--purple); }
+    .acard.c-multi   ::before, .acard.c-multi::before   { background: linear-gradient(90deg, var(--purple) 0%, var(--blue) 33%, var(--green) 66%, var(--yellow) 100%); }
+    .acard.c-gray    ::before, .acard.c-gray::before    { background: var(--miss); }
+    .acard.c-both    ::before, .acard.c-both::before    { background: linear-gradient(90deg, var(--green) 0%, var(--yellow) 100%); }
+
+    .acard-code {
+      font-family: 'Teko', sans-serif;
+      font-size: 2.1rem;
+      font-weight: 700;
+      line-height: 1;
+      margin-bottom: 0.35rem;
+    }
+
+    .acard.c-green  .acard-code { color: var(--green); }
+    .acard.c-yellow .acard-code { color: var(--yellow); }
+    .acard.c-blue   .acard-code { color: var(--blue); }
+    .acard.c-purple .acard-code { color: var(--purple); }
+    .acard.c-multi  .acard-code { color: var(--text); }
+    .acard.c-gray   .acard-code { color: var(--muted); }
+    .acard.c-both   .acard-code { color: var(--yellow); }
+
+    .acard-desc {
+      font-size: 0.68rem;
+      color: var(--muted);
+      line-height: 1.45;
+      margin-bottom: 0.65rem;
+    }
+
+    .acard-game {
+      display: inline-block;
+      font-size: 0.58rem;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      padding: 0.18rem 0.55rem;
+      border-radius: 2px;
+    }
+
+    .acard-game.g-wordle      { background: rgba(78,201,111,0.12);  color: var(--green); }
+    .acard-game.g-connections { background: rgba(176,96,255,0.12);  color: var(--purple); }
+    .acard-game.g-both        { background: rgba(229,194,48,0.12);  color: var(--yellow); }
+
+    /* ── SUMMARY BAR ────────────────────────────────────── */
+    .summary-bar {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 3px;
+      padding: 1.1rem 1.4rem;
+    }
+
+    .summary-label {
+      font-size: 0.62rem;
+      color: var(--muted);
+      letter-spacing: 0.3em;
+      text-transform: uppercase;
+      margin-bottom: 0.55rem;
+    }
+
+    .summary-output {
+      font-family: 'Teko', sans-serif;
+      font-size: 1.9rem;
+      font-weight: 600;
+      letter-spacing: 0.1em;
+      color: var(--text);
+    }
+
+    .summary-output .sep { color: var(--border-hi); margin: 0 0.3em; }
+
+    .share-btn {
+      width: 100%;
+      margin-top: 1.25rem;
+      font-family: 'Teko', sans-serif;
+      font-size: 1.1rem;
+      font-weight: 700;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      background: var(--green);
+      border: 1px solid var(--green);
+      color: #07080f;
+      padding: 0.7rem 1rem;
+      cursor: pointer;
+      border-radius: 3px;
+      transition: opacity 0.15s, transform 0.1s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .share-btn:hover { opacity: 0.88; }
+    .share-btn:active { transform: scale(0.97); }
+
+    .share-btn.shared {
+      background: transparent;
+      border-color: var(--green);
+      color: var(--green);
+    }
+
+    /* ── TILE GRID PREVIEW ──────────────────────────────── */
+    .tile-preview {
+      display: flex;
+      gap: 2.5px;
+      margin: 0.5rem 0;
+    }
+
+    .tile-row { display: flex; gap: 2.5px; margin-bottom: 2.5px; }
+
+    .tile {
+      width: 13px;
+      height: 13px;
+      border-radius: 2px;
+    }
+
+    .tile.G { background: var(--green); }
+    .tile.Y { background: var(--yellow); }
+    .tile.B { background: var(--blue); }
+    .tile.P { background: var(--purple); }
+    .tile.X { background: var(--miss); }
+
+    /* ── STATS SECTION ──────────────────────────────────── */
+    .stats-row {
+      display: flex;
+      gap: 1rem;
+      margin-bottom: 2rem;
+      flex-wrap: wrap;
+    }
+
+    .stat-block {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 0.7rem 1rem;
+      border-radius: 3px;
+      min-width: 110px;
+    }
+
+    .stat-label {
+      font-size: 0.6rem;
+      color: var(--muted);
+      letter-spacing: 0.25em;
+      text-transform: uppercase;
+      margin-bottom: 0.3rem;
+    }
+
+    .stat-value {
+      font-family: 'Teko', sans-serif;
+      font-size: 1.6rem;
+      font-weight: 600;
+      line-height: 1;
+      color: var(--text);
+    }
+
+    .wordle-grid { margin: 0.5rem 0 0; }
+
+    /* ── REFERENCE TABLE ────────────────────────────────── */
+    .ref-section {
+      margin-top: 4rem;
+      padding-top: 2.5rem;
+      border-top: 1px solid var(--border);
+    }
+
+    .ref-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.75rem;
+    }
+
+    .ref-table thead tr {
+      border-bottom: 1px solid var(--border-hi);
+    }
+
+    .ref-table th {
+      font-family: 'Teko', sans-serif;
+      font-size: 0.8rem;
+      font-weight: 600;
+      letter-spacing: 0.25em;
+      text-transform: uppercase;
+      color: var(--muted);
+      text-align: left;
+      padding: 0.5rem 1rem 0.6rem;
+    }
+
+    .ref-table th:first-child { padding-left: 0; }
+
+    .ref-table td {
+      padding: 0.7rem 1rem;
+      vertical-align: middle;
+      border-bottom: 1px solid var(--border);
+      color: var(--muted);
+      line-height: 1.5;
+    }
+
+    .ref-table td:first-child { padding-left: 0; }
+
+    .ref-table tbody tr:last-child td { border-bottom: none; }
+
+    .ref-table tbody tr:hover td { background: var(--surface); }
+
+    .ref-code {
+      font-family: 'Teko', sans-serif;
+      font-size: 1.4rem;
+      font-weight: 700;
+      line-height: 1;
+      white-space: nowrap;
+    }
+
+    .ref-tag {
+      display: inline-block;
+      font-size: 0.55rem;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      padding: 0.15rem 0.45rem;
+      border-radius: 2px;
+      white-space: nowrap;
+    }
+
+    .ref-tag.g-wordle      { background: rgba(78,201,111,0.12);  color: var(--green); }
+    .ref-tag.g-connections { background: rgba(176,96,255,0.12);  color: var(--purple); }
+    .ref-tag.g-both        { background: rgba(229,194,48,0.12);  color: var(--yellow); }
+  </style>
+</head>
+<body>
+<div class="container">
+
+  <header>
+    <div class="logo-row">
+      <span class="logo logo-word">Word</span>
+      <span class="logo logo-game">Game</span>
+      <span class="logo logo-main">Decoder</span>
+    </div>
+    <div class="tagline">Paste your shares &mdash; get your acronyms</div>
+  </header>
+
+  <div class="input-grid">
+    <div class="input-block">
+      <label class="input-label">
+        <span class="dot dot-wordle"></span>
+        Wordle Share
+      </label>
+      <textarea id="wordle-input" spellcheck="false"
+        placeholder="Wordle 1,337 4/6*&#10;&#10;⬛🟨⬛⬛⬛&#10;⬛🟩⬛🟨⬛&#10;⬛🟩🟩🟩⬛&#10;🟩🟩🟩🟩🟩"></textarea>
+    </div>
+    <div class="input-block">
+      <label class="input-label">
+        <span class="dot dot-connections"></span>
+        Connections Share
+      </label>
+      <textarea id="connections-input" spellcheck="false"
+        placeholder="Connections&#10;Puzzle #123&#10;&#10;🟨🟨🟨🟨&#10;🟩🟩🟩🟩&#10;🟦🟦🟦🟦&#10;🟪🟪🟪🟪"></textarea>
+    </div>
+  </div>
+
+  <div class="btn-row">
+    <button class="decode-btn" onclick="runDecode()"><span>Decode</span></button>
+  </div>
+
+  <div class="error-msg" id="error-msg"></div>
+
+  <div class="results-section" id="results-section">
+
+    <div class="section-label">Stats</div>
+    <div class="stats-row" id="stats-row"></div>
+
+    <div class="section-label">Acronyms</div>
+    <div class="results-grid" id="results-grid"></div>
+
+    <div class="summary-bar">
+      <div class="summary-label">Acronym Summary</div>
+      <div class="summary-output" id="summary-output"></div>
+      <button class="share-btn" id="share-btn" onclick="shareAll()">
+        <span>↗ Copy &amp; Share</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- ── REFERENCE TABLE ──────────────────────────────── -->
+  <div class="ref-section">
+    <div class="section-label">All Acronyms</div>
+    <table class="ref-table">
+      <thead>
+        <tr>
+          <th>Acronym</th>
+          <th>Description</th>
+          <th>Game</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><span class="ref-code" style="color:var(--green)">5g</span></td>
+          <td>Solving guess is the first green — no greens in any prior guess (yellows ok)</td>
+          <td><span class="ref-tag g-wordle">Wordle</span></td>
+        </tr>
+        <tr>
+          <td><span class="ref-code" style="color:var(--yellow)">YL</span></td>
+          <td>Yellow Last — solved the easiest Connections category last</td>
+          <td><span class="ref-tag g-connections">Connections</span></td>
+        </tr>
+        <tr>
+          <td><span class="ref-code" style="color:var(--green)">HM</span></td>
+          <td>Hard Mode — played Wordle with hard mode on</td>
+          <td><span class="ref-tag g-wordle">Wordle</span></td>
+        </tr>
+        <tr>
+          <td><span class="ref-code" style="color:var(--muted)">BM</span></td>
+          <td>Bitch Mode — played Wordle without hard mode</td>
+          <td><span class="ref-tag g-wordle">Wordle</span></td>
+        </tr>
+        <tr>
+          <td><span class="ref-code" style="color:var(--text)">R</span></td>
+          <td>Full Reverse — solved Connections in complete reverse difficulty order (Purple → Blue → Green → Yellow)</td>
+          <td><span class="ref-tag g-connections">Connections</span></td>
+        </tr>
+        <tr>
+          <td><span class="ref-code" style="color:var(--yellow)">5&nbsp;/&nbsp;6&nbsp;/&nbsp;7</span></td>
+          <td>Total combined guesses (Wordle + Connections) is 5, 6, or 7 — requires both games, only shown when achieved</td>
+          <td><span class="ref-tag g-both">Both</span></td>
+        </tr>
+        <tr>
+          <td><span class="ref-code" style="color:var(--muted)">NY</span></td>
+          <td>No Yellow — not a single yellow tile appeared in the Wordle grid</td>
+          <td><span class="ref-tag g-wordle">Wordle</span></td>
+        </tr>
+        <tr>
+          <td><span class="ref-code" style="color:var(--purple)">PF</span></td>
+          <td>Purple First — solved the hardest Connections category first</td>
+          <td><span class="ref-tag g-connections">Connections</span></td>
+        </tr>
+        <tr>
+          <td><span class="ref-code" style="color:var(--muted)">MT</span></td>
+          <td>Mouse Trap — first guess had one word from each category</td>
+          <td><span class="ref-tag g-connections">Connections</span></td>
+        </tr>
+        <tr>
+          <td><span class="ref-code" style="color:var(--yellow)">LG</span></td>
+          <td>Lucky Guess — solved Wordle with no yellows or greens in any prior guess</td>
+          <td><span class="ref-tag g-wordle">Wordle</span></td>
+        </tr>
+        <tr>
+          <td><span class="ref-code" style="color:var(--muted)">FR</span></td>
+          <td>Face Roll — just yolo'd the keyboard, no strategy whatsoever</td>
+          <td><span class="ref-tag g-both">Both</span></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+</div>
+
+<script>
+// ── STATE ────────────────────────────────────────────────
+let _lastWordleText = '';
+let _lastConnectionsText = '';
+
+// ── EMOJI CONSTANTS ──────────────────────────────────────
+const EMOJI_MAP = {
+  '\u{1F7E9}': 'G',  // 🟩 green
+  '\u{1F7E8}': 'Y',  // 🟨 yellow
+  '\u{1F7E6}': 'B',  // 🟦 blue
+  '\u{1F7EA}': 'P',  // 🟪 purple
+  '\u{2B1B}':  'X',  // ⬛ black
+  '\u{2B1C}':  'X',  // ⬜ white
+  '\u{1F7EB}': 'X',  // 🟫 brown (high-contrast mode miss)
+};
+
+const CELL_PATTERN = /[\u{1F7E6}\u{1F7E8}\u{1F7E9}\u{1F7EA}\u{2B1B}\u{2B1C}\u{1F7EB}]/gu;
+
+function extractCells(line) {
+  const matches = line.match(CELL_PATTERN) || [];
+  return matches.map(e => EMOJI_MAP[e] || 'X');
+}
+
+// ── WORDLE PARSER ────────────────────────────────────────
+function parseWordle(text) {
+  if (!text.trim()) return null;
+  const lines = text.trim().split('\n');
+
+  let guessCount = null, hardMode = false, failed = false;
+  for (const line of lines) {
+    const m = line.match(/(\d+|X)\/6(\*?)/i);
+    if (m) {
+      failed    = m[1].toUpperCase() === 'X';
+      guessCount = failed ? null : parseInt(m[1]);
+      hardMode  = m[2] === '*';
+      break;
+    }
+  }
+
+  if (guessCount === null && !failed) return null;
+
+  const gridRows = [];
+  for (const line of lines) {
+    const cells = extractCells(line);
+    if (cells.length === 5) gridRows.push(cells);
+  }
+
+  return { guessCount, hardMode, failed, gridRows };
+}
+
+// ── CONNECTIONS PARSER ───────────────────────────────────
+function parseConnections(text) {
+  if (!text.trim()) return null;
+  const lines = text.trim().split('\n');
+
+  const rows = [];
+  for (const line of lines) {
+    const cells = extractCells(line);
+    if (cells.length === 4) rows.push(cells);
+  }
+
+  if (rows.length < 1) return null;
+
+  // Separate solved categories (all same color) from mistakes
+  const solved = [];
+  let mistakes = 0;
+  for (const row of rows) {
+    if (row.every(c => c === row[0]) && row[0] !== 'X') {
+      solved.push(row[0]);
+    } else {
+      mistakes++;
+    }
+  }
+
+  return { rows, solved, mistakes, total: rows.length };
+}
+
+// ── ACRONYM DETECTION ────────────────────────────────────
+function detectAcronyms(w, c) {
+  const out = [];
+
+  if (w) {
+    // Mode
+    out.push(w.hardMode
+      ? { code: 'HM',  desc: 'Hard mode',                  game: 'wordle',  color: 'c-green'  }
+      : { code: 'BM',  desc: 'Bitch Mode — non-hard mode', game: 'wordle',  color: 'c-gray'   }
+    );
+
+    if (w.failed) {
+      out.push({ code: 'X/6', desc: 'Did not finish Wordle', game: 'wordle', color: 'c-gray' });
+    } else {
+      // 5g — solving guess is the first green (5 greens, no greens in any prior row, yellows ok)
+      if (w.gridRows.length >= 2) {
+        const prior = w.gridRows.slice(0, -1);
+        const priorHadGreen = prior.some(r => r.includes('G'));
+        if (!priorHadGreen) {
+          out.push({
+            code: '5g',
+            desc: '5 greens on the solve — first green in the entire grid',
+            game: 'wordle',
+            color: 'c-green',
+          });
+        }
+      }
+
+      // NY — no yellow tiles at all
+      const hasY = w.gridRows.some(row => row.includes('Y'));
+      if (!hasY) {
+        out.push({ code: 'NY', desc: 'No Yellow — not a single yellow tile', game: 'wordle', color: 'c-gray' });
+      }
+
+      // LG — lucky guess (no Y or G in any prior row)
+      if (w.guessCount === 1) {
+        out.push({ code: 'LG', desc: 'Lucky Guess — solved it first try!', game: 'wordle', color: 'c-yellow' });
+      } else if (w.gridRows.length >= 2) {
+        const prior = w.gridRows.slice(0, -1);
+        const hadHints = prior.some(r => r.includes('Y') || r.includes('G'));
+        if (!hadHints) {
+          out.push({ code: 'LG', desc: 'Lucky Guess — no yellows or greens before solving', game: 'wordle', color: 'c-yellow' });
+        }
+      }
+    }
+  }
+
+  if (c) {
+    const { solved } = c;
+
+    // YL — yellow last
+    if (solved.length > 0 && solved[solved.length - 1] === 'Y') {
+      out.push({ code: 'YL', desc: 'Yellow Last — saved the easiest for last', game: 'connections', color: 'c-yellow' });
+    }
+
+    // PF — purple first
+    if (solved.length > 0 && solved[0] === 'P') {
+      out.push({ code: 'PF', desc: 'Purple First — tackled the hardest category first', game: 'connections', color: 'c-purple' });
+    }
+
+    // R — full reverse (P → B → G → Y)
+    if (solved.length === 4) {
+      const isReverse = ['P','B','G','Y'].every((v, i) => solved[i] === v);
+      if (isReverse) {
+        out.push({ code: 'R', desc: 'Full Reverse — solved in complete reverse difficulty order', game: 'connections', color: 'c-multi' });
+      }
+    }
+
+    // MT — mouse trap (first guess has one from each category)
+    if (c.rows.length > 0) {
+      const firstRow = c.rows[0];
+      const uniqueColors = [...new Set(firstRow)];
+      if (uniqueColors.length === 4 && !uniqueColors.includes('X')) {
+        out.push({ code: 'MT', desc: 'Mouse Trap — first guess had one word from each category', game: 'connections', color: 'c-gray' });
+      }
+    }
+  }
+
+  // Combined total — only shown when 5, 6, or 7 combined guesses (requires both games)
+  if (w && c && !w.failed) {
+    const total = w.guessCount + c.total;
+    if (total >= 5 && total <= 7) {
+      out.push({
+        code: `${total}`,
+        desc: `Combined: ${w.guessCount} Wordle + ${c.total} Connections`,
+        game: 'both',
+        color: 'c-both',
+        isCombined: true,
+      });
+    }
+  }
+
+  return out;
+}
+
+// ── TILE GRID HTML ───────────────────────────────────────
+function makeTileGrid(rows) {
+  return `<div class="wordle-grid">${rows.map(r =>
+    `<div class="tile-row">${r.map(c => `<div class="tile ${c}"></div>`).join('')}</div>`
+  ).join('')}</div>`;
+}
+
+// ── RENDER ───────────────────────────────────────────────
+function runDecode() {
+  const wText = document.getElementById('wordle-input').value;
+  const cText = document.getElementById('connections-input').value;
+  const errEl = document.getElementById('error-msg');
+
+  errEl.style.display = 'none';
+
+  _lastWordleText = wText.trim();
+  _lastConnectionsText = cText.trim();
+
+  const w = parseWordle(wText);
+  const c = parseConnections(cText);
+
+  if (!w && !c) {
+    errEl.textContent = 'Paste at least one share to decode.';
+    errEl.style.display = 'block';
+    return;
+  }
+
+  const acronyms = detectAcronyms(w, c);
+
+  // Stats
+  const statsRow = document.getElementById('stats-row');
+  statsRow.innerHTML = '';
+
+  if (w) {
+    statsRow.innerHTML += `
+      <div class="stat-block">
+        <div class="stat-label">Wordle</div>
+        <div class="stat-value" style="color:${w.failed ? 'var(--red)' : 'var(--green)'}">${w.failed ? 'FAIL' : w.guessCount + '/6'}</div>
+      </div>
+      <div class="stat-block">
+        <div class="stat-label">Mode</div>
+        <div class="stat-value" style="color:${w.hardMode ? 'var(--green)' : 'var(--muted)'}">${w.hardMode ? 'HM' : 'BM'}</div>
+      </div>`;
+
+    if (w.gridRows.length > 0) {
+      statsRow.innerHTML += `
+        <div class="stat-block">
+          <div class="stat-label">Grid</div>
+          ${makeTileGrid(w.gridRows)}
+        </div>`;
+    }
+  }
+
+  if (c) {
+    const colorLabel = { Y: 'Yellow', G: 'Green', B: 'Blue', P: 'Purple' };
+    const colorVar   = { Y: 'var(--yellow)', G: 'var(--green)', B: 'var(--blue)', P: 'var(--purple)' };
+    const orderStr = c.solved.map((s, i) =>
+      `<span style="color:${colorVar[s]}">${colorLabel[s]}</span>`
+    ).join(' → ');
+
+    statsRow.innerHTML += `
+      <div class="stat-block">
+        <div class="stat-label">Connections</div>
+        <div class="stat-value" style="color:${c.mistakes > 0 ? 'var(--yellow)' : 'var(--purple)'}">${c.mistakes === 0 ? 'Clean' : c.mistakes + ' Miss'}</div>
+      </div>
+      <div class="stat-block" style="min-width:180px">
+        <div class="stat-label">Solve Order</div>
+        <div style="font-size:0.75rem;line-height:1.7;margin-top:0.2rem">${orderStr}</div>
+      </div>`;
+  }
+
+  // Acronym cards
+  const grid = document.getElementById('results-grid');
+  grid.innerHTML = '';
+
+  acronyms.forEach((a, i) => {
+    const card = document.createElement('div');
+    card.className = `acard ${a.color}`;
+    card.style.animationDelay = `${i * 55}ms`;
+    card.innerHTML = `
+      <div class="acard-code">${a.code}</div>
+      <div class="acard-desc">${a.desc}</div>
+      <span class="acard-game g-${a.game}">${a.game}</span>
+    `;
+    grid.appendChild(card);
+  });
+
+  // Summary string
+  const summaryStr = acronyms.map(a => a.code).join(' ');
+  document.getElementById('summary-output').innerHTML =
+    acronyms.map(a => {
+      const c_color = a.color === 'c-green' ? 'var(--green)'
+                    : a.color === 'c-yellow' ? 'var(--yellow)'
+                    : a.color === 'c-purple' ? 'var(--purple)'
+                    : a.color === 'c-blue'   ? 'var(--blue)'
+                    : a.color === 'c-both'   ? 'var(--yellow)'
+                    : 'var(--muted)';
+      return `<span style="color:${c_color}">${a.code}</span>`;
+    }).join('<span class="sep">·</span>');
+
+  const shareText = buildShareText(summaryStr);
+  document.getElementById('share-btn').dataset.text = shareText;
+  document.getElementById('share-btn').classList.remove('shared');
+  document.getElementById('share-btn').querySelector('span').textContent = '↗ Copy & Share';
+
+  const section = document.getElementById('results-section');
+  section.classList.add('visible');
+  section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function buildShareText(summaryStr) {
+  const wordleNumMatch = _lastWordleText.match(/Wordle\s+([\d,]+)/i);
+  const wordleNum = wordleNumMatch ? wordleNumMatch[1] : null;
+
+  const connNumMatch = _lastConnectionsText.match(/Puzzle\s+#?(\d+)/i);
+  const connNum = connNumMatch ? `#${connNumMatch[1]}` : null;
+
+  const parts = [];
+  if (connNum) parts.push(`Connections Puzzle ${connNum}`);
+  if (wordleNum) parts.push(`Wordle ${wordleNum}`);
+
+  const prefix = parts.length ? parts.join(' and ') + ': ' : '';
+  return `${prefix}${summaryStr}`;
+}
+
+function shareAll() {
+  const btn = document.getElementById('share-btn');
+  const text = btn.dataset.text;
+  navigator.clipboard.writeText(text).then(() => {
+    btn.classList.add('shared');
+    btn.querySelector('span').textContent = '✓ Copied!';
+    setTimeout(() => {
+      btn.classList.remove('shared');
+      btn.querySelector('span').textContent = '↗ Copy & Share';
+    }, 2500);
+  });
+}
+
+// Allow Enter in textareas to not submit, decode on Ctrl/Cmd+Enter
+document.addEventListener('keydown', (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') runDecode();
+});
+</script>
+</body>
+</html>
