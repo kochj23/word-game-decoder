@@ -21,7 +21,7 @@ A sleek, modern web application that analyzes shared emoji results from popular 
 - **MT** - Mouse Trap (first guess had one from each category)
 
 ### 🚀 **Combined Analysis**
-- **5/6/7** - Total combined guesses across both games
+- **5+** - Total combined guesses across both games (5, 6, 7, 8, etc.)
 
 ![Results Example](results-example.png)
 
